@@ -1,5 +1,5 @@
 import { supabase } from "../supabase";
-import { readGuest } from "./guestSession.js";
+import { getOrCreateGuest, readGuest } from "./guestSession.js";
 
 // Sin VITE_API_URL se usa el mismo origen (Vercel sirve /api/chat).
 // En desarrollo, Vite hace proxy de /api al backend local (vite.config.js).
@@ -13,9 +13,12 @@ async function authHeaders() {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  return session?.access_token
-    ? { Authorization: `Bearer ${session.access_token}` }
-    : {};
+  if (session?.access_token) {
+    return { Authorization: `Bearer ${session.access_token}` };
+  }
+  // Sin login ni invitado previo (p. ej. mini-chat de la portada):
+  // identidad de invitado propia, nunca una sesión compartida.
+  return { "x-guest-session": getOrCreateGuest().id };
 }
 
 export async function analizarEmocion(texto, mode = "calmado") {

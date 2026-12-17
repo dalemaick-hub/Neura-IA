@@ -15,8 +15,13 @@ export class AuthError extends Error {
 }
 
 async function verifySupabaseToken(token) {
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const apiKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_KEY;
+  // Acepta también los nombres VITE_* ya configurados en Vercel, para no
+  // exigir duplicar variables: la anon key es pública y la URL también.
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const apiKey =
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_SERVICE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !apiKey) {
     throw new AuthError("Autenticación no configurada en el servidor", 503);
   }
