@@ -1,6 +1,6 @@
 // Las claves ahora incluyen el userId para que cada usuario tenga su propio historial
 function key(base, userId) {
-  return userId ? `neura_${base}_${userId}` : `neura_${base}_anonymous`
+  return userId ? `neura_${base}_${userId}` : `neura_${base}_local`
 }
 
 function readJson(storageKey, fallback) {

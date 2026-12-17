@@ -1,4 +1,4 @@
-﻿import { createClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY;
@@ -10,7 +10,7 @@ const fallbackSessions = new Map();
 const fallbackMessages = new Map();
 const fallbackMemory = new Map();
 
-function getFallbackSession(sessionId, userAgent = null, ip = null) {
+function getFallbackSession(sessionId) {
   const existing = fallbackSessions.get(sessionId);
 
   if (existing) {
@@ -19,8 +19,6 @@ function getFallbackSession(sessionId, userAgent = null, ip = null) {
 
   const session = {
     id: sessionId,
-    user_agent: userAgent,
-    ip,
     created_at: new Date().toISOString(),
   };
 
@@ -36,9 +34,9 @@ function isMissingRowError(error) {
   return error?.code === "PGRST116";
 }
 
-export async function getOrCreateSession(sessionId, userAgent, ip) {
+export async function getOrCreateSession(sessionId) {
   if (!isSupabaseEnabled) {
-    return getFallbackSession(sessionId, userAgent, ip);
+    return getFallbackSession(sessionId);
   }
 
   const { data: existing, error: existingError } = await supabase
@@ -57,11 +55,7 @@ export async function getOrCreateSession(sessionId, userAgent, ip) {
 
   const { data, error } = await supabase
     .from("sessions")
-    .insert({
-      id: sessionId,
-      user_agent: userAgent,
-      ip,
-    })
+    .insert({ id: sessionId })
     .select()
     .single();
 
@@ -101,20 +95,21 @@ export async function saveMessage(sessionId, role, content, emotion = null) {
 
 export async function getHistory(sessionId) {
   if (!isSupabaseEnabled) {
-    return getFallbackHistory(sessionId).map(({ role, content }) => ({ role, content }));
+    return getFallbackHistory(sessionId).slice(-20).map(({ role, content }) => ({ role, content }));
   }
 
   const { data, error } = await supabase
     .from("messages")
     .select("role, content")
     .eq("session_id", sessionId)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: false })
+    .limit(20);
 
   if (error) {
     throw error;
   }
 
-  return data || [];
+  return (data || []).reverse();
 }
 
 export async function getMemory(sessionId) {

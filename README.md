@@ -111,6 +111,19 @@ neura-ia/
 
 ---
 
+---
+
+## 🔒 Privacidad y seguridad
+
+- La API exige autenticación: JWT de Supabase verificado en el servidor o
+  UUID de invitado; el `sessionId` nunca viene del cliente.
+- Detección de crisis antes del LLM, con recursos (024/112) y sin enviar ni
+  guardar ese mensaje.
+- No se guardan IP ni user-agent. Detalle completo en [PRIVACY.md](PRIVACY.md).
+- Variables de entorno: ver `.env.example`. En Vercel hay que definir
+  `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY` y
+  `OPENAI_API_KEY` (y opcionalmente `CORS_ORIGINS`).
+
 ## 🤝 Contribuciones
 
 Las contribuciones son bienvenidas.

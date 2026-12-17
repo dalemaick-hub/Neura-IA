@@ -7,3 +7,4 @@ Neura-IA
 .env.*
 !.env.example
 Neura-IA
+dist

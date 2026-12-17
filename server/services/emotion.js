@@ -1,8 +1,5 @@
-import OpenAI from "openai";
+import { getOpenAI, isAiConfigured } from "./openaiClient.js";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
 
 const EMOTION_MODEL = process.env.OPENAI_EMOTION_MODEL || "gpt-4o-mini";
 const EMOTION_PROMPT = "Clasifica la emocion del usuario en una sola palabra: feliz, triste, estresado, ansioso, enfadado o neutral.";
@@ -20,12 +17,12 @@ function normalizeEmotion(label) {
 }
 
 export async function detectEmotion(text) {
-  if (!text?.trim()) {
+  if (!text?.trim() || !isAiConfigured()) {
     return "neutral";
   }
 
   try {
-    const completion = await openai.chat.completions.create({
+    const completion = await getOpenAI().chat.completions.create({
       model: EMOTION_MODEL,
       messages: [
         {

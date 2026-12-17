@@ -1,72 +1,39 @@
 import express from "express";
-import { detectEmotion } from "../services/emotion.js";
-import { clearSessionData, getOrCreateSession } from "../services/sessionMemory.js";
-import { generateResponse } from "../services/ai.js";
+import { handleChat, handleDeleteSession } from "../chatHandler.js";
 
 const router = express.Router();
 
-router.post("/", async (req, res) => {
-  try {
-    const { message, mode, sessionId } = req.body;
+function clientIp(req) {
+  // Solo para rate-limit en memoria; no se guarda.
+  return req.ip || req.socket?.remoteAddress || "desconocida";
+}
 
-    if (!sessionId || !String(sessionId).trim()) {
-      return res.status(400).json({
-        error: "Falta sessionId",
-      });
-    }
-
-    if (!message || !message.trim()) {
-      return res.status(400).json({
-        error: "Mensaje invalido",
-      });
-    }
-
-    await getOrCreateSession(
-      sessionId,
-      req.get("user-agent"),
-      req.get("x-forwarded-for") || req.ip,
-    );
-
-    const emotion = await detectEmotion(message);
-    const result = await generateResponse(sessionId, message, emotion, mode);
-
-    return res.json({
-      emotion,
-      response: result.reply,
-      actionableAdvice: result.actionableAdvice,
-      checkInPrompt: result.checkInPrompt,
-      mode: mode || "calmado",
-      sessionId,
-    });
-  } catch (error) {
-    console.error("ERROR REAL EN BACKEND:", error);
-    
-    // Si el error viene de OpenAI, capturamos su mensaje específico
-    const errorMessage = error.error?.message || error.message || "Error desconocido en el servidor";
-    const statusCode = error.status || 500;
-
-    return res.status(statusCode).json({
-      error: errorMessage,
-      type: error.type || "server_error"
-    });
+function send(res, result) {
+  for (const [name, value] of Object.entries(result.headers || {})) {
+    res.set(name, value);
   }
+  return res.status(result.status).json(result.json);
+}
+
+router.post("/", async (req, res) => {
+  send(res, await handleChat({ headers: req.headers, body: req.body, ip: clientIp(req) }));
 });
 
+// Borra la sesión del dueño autenticado.
+router.delete("/", async (req, res) => {
+  send(res, await handleDeleteSession({ headers: req.headers, ip: clientIp(req) }));
+});
+
+// Ruta antigua: solo funciona si el id coincide con la identidad.
 router.delete("/session/:sessionId", async (req, res) => {
-  try {
-    const { sessionId } = req.params;
-
-    if (!sessionId || !sessionId.trim()) {
-      return res.status(400).json({ error: "Falta sessionId" });
-    }
-
-    await clearSessionData(sessionId);
-
-    return res.json({ ok: true });
-  } catch (error) {
-    console.error("No se pudo limpiar la sesion:", error);
-    return res.status(500).json({ error: error.message || "No se pudo limpiar la sesion" });
-  }
+  send(
+    res,
+    await handleDeleteSession({
+      headers: req.headers,
+      ip: clientIp(req),
+      requestedId: req.params.sessionId,
+    }),
+  );
 });
 
 export default router;

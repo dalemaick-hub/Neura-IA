@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import { useState } from "react";
+import { analizarEmocion } from "../services/ai.js";
+import { getOrCreateGuest } from "../services/guestSession.js";
 
 export default function Hero() {
   const [heroInput, setHeroInput] = useState("");
@@ -17,16 +19,9 @@ export default function Hero() {
     setHeroLoading(true);
 
     try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: text,
-          sessionId: getSessionId(),
-          mode: "calmado",
-        }),
-      });
-      const data = await res.json();
+      // Mini-chat público: sesión de invitado con UUID criptográfico.
+      getOrCreateGuest();
+      const data = await analizarEmocion(text, "calmado");
       const reply =
         (data?.response || "Estoy aquí para escucharte. 💜") +
         " ¿Quieres contarme más? 💬";
@@ -41,15 +36,6 @@ export default function Hero() {
     }
   }
 
-  function getSessionId() {
-    let id = sessionStorage.getItem("neura_session_id");
-    if (!id) {
-      id =
-        "session_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
-      sessionStorage.setItem("neura_session_id", id);
-    }
-    return id;
-  }
 
   return (
     <section className="relative min-h-[88vh] flex flex-col justify-center items-center text-center px-6 overflow-hidden pt-16">

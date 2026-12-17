@@ -47,6 +47,13 @@ const EMOTION_META = {
     surface: 'from-rose-400/20 to-orange-400/10',
     orb: 'rgba(251, 113, 133, 0.58)',
   },
+  crisis: {
+    emoji: '🆘',
+    label: 'Estamos contigo: ayuda inmediata 024 / 112',
+    accent: 'text-rose-200',
+    surface: 'from-rose-400/25 to-red-400/10',
+    orb: 'rgba(251, 113, 133, 0.6)',
+  },
   neutral: {
     emoji: '💙',
     label: 'Estoy aquí para escucharte',
@@ -103,8 +110,9 @@ function buildWeeklySummary(moods) {
 
 export default function ChatPage() {
   const { user } = useAuth()
-  // Usa el ID real del usuario como sessionId — persiste entre dispositivos
-  const sessionId = user?.id || 'anonymous'
+  // Solo para el historial local; la identidad ante la API la da el JWT de
+  // Supabase o el UUID de invitado, nunca un sessionId enviado por el cliente.
+  const sessionId = user?.id || 'local'
   const displayName = user?.user_metadata?.username || user?.email?.split('@')[0] || 'Usuario'
 
   const [messages, setMessages] = useState([])
@@ -145,7 +153,7 @@ export default function ChatPage() {
     setLoading(true)
 
     try {
-      const data = await analizarEmocion(trimmedMessage, mode, sessionId)
+      const data = await analizarEmocion(trimmedMessage, mode)
       const detectedEmotion = data.emotion || 'neutral'
 
       setEmotion(detectedEmotion)
@@ -177,7 +185,7 @@ export default function ChatPage() {
   }
 
   const handleClearHistory = async () => {
-    if (sessionId) await resetNeuraSession(sessionId)
+    await resetNeuraSession()
     clearHistory(sessionId)
     setMessages([])
     setEmotion('neutral')
@@ -293,8 +301,8 @@ export default function ChatPage() {
           </div>
 
           <div className="mt-10 text-center text-xs text-purple-300/80">
-            <p>Privado y seguro · Solo tú y NEURA</p>
-            <p className="mt-1">Respuestas en segundos · Gracias a Groq + Llama 3</p>
+            <p>Tus mensajes se procesan con OpenAI para responderte. Puedes borrar tu historial y tu memoria cuando quieras.</p>
+            <p className="mt-1">NEURA no sustituye ayuda profesional. En crisis en España: 024 (24 h) o 112.</p>
             <button
               type="button"
               onClick={handleClearHistory}

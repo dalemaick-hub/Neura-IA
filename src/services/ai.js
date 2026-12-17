@@ -1,10 +1,24 @@
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+import { supabase } from "../supabase";
+import { readGuest } from "./guestSession.js";
 
-function buildChatPayload(message, mode, sessionId) {
-  return { message, mode, sessionId };
+// Sin VITE_API_URL se usa el mismo origen (Vercel sirve /api/chat).
+// En desarrollo, Vite hace proxy de /api al backend local (vite.config.js).
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+async function authHeaders() {
+  const guest = readGuest();
+  if (guest) {
+    return { "x-guest-session": guest.id };
+  }
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return session?.access_token
+    ? { Authorization: `Bearer ${session.access_token}` }
+    : {};
 }
 
-export async function analizarEmocion(texto, mode = "calmado", sessionId) {
+export async function analizarEmocion(texto, mode = "calmado") {
   const normalizedText = texto?.trim();
 
   if (!normalizedText) {
@@ -14,7 +28,6 @@ export async function analizarEmocion(texto, mode = "calmado", sessionId) {
       actionableAdvice: "",
       checkInPrompt: "",
       mode,
-      sessionId,
     };
   }
 
@@ -23,69 +36,42 @@ export async function analizarEmocion(texto, mode = "calmado", sessionId) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...(await authHeaders()),
       },
-      body: JSON.stringify(buildChatPayload(normalizedText, mode, sessionId)),
+      body: JSON.stringify({ message: normalizedText, mode }),
     });
 
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || "No se pudo analizar el mensaje.");
+      throw new Error(data.error || "No se pudo analizar el mensaje.");
     }
-
-    return await response.json();
+    return data;
   } catch (error) {
     console.error("Error al consultar la IA:", error);
-    
-    let userFriendlyResponse = "Error conectando con Neura";
-    let actionableAdvice = "Respira profundo una vez y vuelve a intentarlo en unos segundos.";
-
-    if (error.message.includes("Failed to fetch")) {
-      userFriendlyResponse = "No pude contactar con Neura. Es posible que el servidor esté despertando (tarda unos 40s) o haya un problema de conexión.";
-    } else if (error.message.includes("401") || error.message.toLowerCase().includes("api key")) {
-      userFriendlyResponse = "Hay un problema con la llave de acceso (API Key) de OpenAI.";
-      actionableAdvice = "Por favor, revisa la configuración de las variables de entorno en el servidor.";
-    } else if (error.message.includes("insufficient_quota")) {
-      userFriendlyResponse = "La cuenta de OpenAI se ha quedado sin saldo o cuota.";
-      actionableAdvice = "Revisa el panel de facturación de OpenAI.";
-    }
-
     return {
       emotion: "neutral",
-      response: userFriendlyResponse,
-      actionableAdvice: actionableAdvice,
+      response:
+        error.message === "Failed to fetch"
+          ? "No pude contactar con Neura. Revisa tu conexión e inténtalo de nuevo."
+          : error.message || "Error conectando con Neura",
+      actionableAdvice: "Respira profundo una vez y vuelve a intentarlo en unos segundos.",
       checkInPrompt: "¿Quieres que lo intentemos otra vez?",
       mode,
-      sessionId,
     };
   }
 }
 
-export async function resetNeuraSession(sessionId) {
-  if (!sessionId) {
-    return;
-  }
-
+export async function resetNeuraSession() {
   try {
-    await fetch(`${API_URL}/api/chat/session/${sessionId}`, {
+    await fetch(`${API_URL}/api/chat`, {
       method: "DELETE",
+      headers: await authHeaders(),
     });
   } catch (error) {
-    console.error("No se pudo limpiar la sesion de Neura:", error);
+    console.error("No se pudo limpiar la sesión de Neura:", error);
   }
 }
 
-export async function askNeura(message, mode = "calmado", sessionId) {
-  return analizarEmocion(message, mode, sessionId);
-}
-
-export async function saveNeuraMemory() {
-  return;
-}
-
-export async function searchWeb() {
-  return "No encontre info";
-}
-
-export async function getEmbedding() {
-  return null;
+export async function askNeura(message, mode = "calmado") {
+  return analizarEmocion(message, mode);
 }

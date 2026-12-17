@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { getOpenAI } from "./openaiClient.js";
 import {
   getHistory,
   getMemory,
@@ -6,9 +6,6 @@ import {
   updateMemory,
 } from "./sessionMemory.js";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
 
 const CHAT_MODEL = process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini";
 const SUMMARY_MODEL = process.env.OPENAI_SUMMARY_MODEL || CHAT_MODEL;
@@ -45,7 +42,7 @@ Conversacion:
 ${history.map((message) => `${message.role}: ${message.content}`).join("\n")}
   `;
 
-  const completion = await openai.chat.completions.create({
+  const completion = await getOpenAI().chat.completions.create({
     model: SUMMARY_MODEL,
     messages: [
       { role: "system", content: "Eres un asistente que resume conversaciones." },
@@ -102,7 +99,7 @@ export async function generateResponse(sessionId, text, emotion, mode = "calmado
   const memory = await getMemory(sessionId);
   const modeInstruction = MODE_INSTRUCTIONS[mode] || MODE_INSTRUCTIONS.calmado;
 
-  const completion = await openai.chat.completions.create({
+  const completion = await getOpenAI().chat.completions.create({
     model: CHAT_MODEL,
     messages: [
       {

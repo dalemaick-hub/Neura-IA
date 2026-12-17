@@ -1,42 +1,44 @@
-﻿import { detectEmotion } from "../server/services/emotion.js";
-import { generateResponse } from "../server/services/ai.js";
-import { getOrCreateSession } from "../server/services/sessionMemory.js";
+// Función de Vercel: misma lógica que Express (server/chatHandler.js),
+// incluido DELETE para borrar la propia sesión.
+import { handleChat, handleDeleteSession } from "../server/chatHandler.js";
+import { isOriginAllowed } from "../server/services/cors.js";
+
+function applyCors(req, res) {
+  const origin = req.headers.origin;
+  if (origin && isOriginAllowed(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+  }
+  res.setHeader("Access-Control-Allow-Methods", "POST, DELETE, OPTIONS");
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Content-Type, Authorization, x-guest-session",
+  );
+}
 
 export default async function handler(req, res) {
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Solo POST" });
+  applyCors(req, res);
+
+  if (req.method === "OPTIONS") {
+    return res.status(204).end();
   }
 
-  try {
-    const { message, mode, sessionId } = req.body || {};
+  const ip =
+    String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+    req.socket?.remoteAddress ||
+    "desconocida";
 
-    if (!sessionId || !String(sessionId).trim()) {
-      return res.status(400).json({ error: "Falta sessionId" });
-    }
-
-    if (!message || !String(message).trim()) {
-      return res.status(400).json({ error: "Mensaje invalido" });
-    }
-
-    await getOrCreateSession(
-      sessionId,
-      req.headers["user-agent"],
-      req.headers["x-forwarded-for"] || req.socket?.remoteAddress,
-    );
-
-    const emotion = await detectEmotion(message);
-    const result = await generateResponse(sessionId, message, emotion, mode);
-
-    return res.status(200).json({
-      emotion,
-      response: result.reply,
-      actionableAdvice: result.actionableAdvice,
-      checkInPrompt: result.checkInPrompt,
-      mode: mode || "calmado",
-      sessionId,
-    });
-  } catch (error) {
-    console.error("ERROR BACKEND:", error);
-    return res.status(500).json({ error: error.message || "Error desconocido" });
+  let result;
+  if (req.method === "POST") {
+    result = await handleChat({ headers: req.headers, body: req.body, ip });
+  } else if (req.method === "DELETE") {
+    result = await handleDeleteSession({ headers: req.headers, ip });
+  } else {
+    return res.status(405).json({ error: "Método no permitido" });
   }
+
+  for (const [name, value] of Object.entries(result.headers || {})) {
+    res.setHeader(name, value);
+  }
+  return res.status(result.status).json(result.json);
 }

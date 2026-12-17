@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../supabase'
+import { clearGuest, createGuest, readGuest } from '../services/guestSession.js'
 
 const AuthContext = createContext(null)
 
@@ -11,9 +12,8 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     // Verificar si hay una sesión de invitado guardada
-    const guestData = localStorage.getItem('neura_guest')
-    if (guestData) {
-      const guest = JSON.parse(guestData)
+    const guest = readGuest()
+    if (guest) {
       setUser(guest)
       setIsGuest(true)
       setLoading(false)
@@ -37,7 +37,7 @@ export function AuthProvider({ children }) {
         if (session?.user) {
           setUser(session.user)
           setIsGuest(false)
-        } else if (!localStorage.getItem('neura_guest')) {
+        } else if (!readGuest()) {
           setUser(null)
         }
         setLoading(false)
@@ -48,26 +48,20 @@ export function AuthProvider({ children }) {
   }, [])
 
   const signInAsGuest = () => {
-    const guestUser = {
-      id: 'guest_' + Math.random().toString(36).substr(2, 9),
-      email: 'invitado@neura.ia',
-      user_metadata: { username: 'Invitado' },
-      is_guest: true
-    }
-    localStorage.setItem('neura_guest', JSON.stringify(guestUser))
+    const guestUser = createGuest()
     setUser(guestUser)
     setIsGuest(true)
     return { data: guestUser, error: null }
   }
 
   const signIn = async (email, password) => {
-    localStorage.removeItem('neura_guest')
+    clearGuest()
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     return { data, error }
   }
 
   const signUp = async (email, password, username) => {
-    localStorage.removeItem('neura_guest')
+    clearGuest()
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -79,18 +73,18 @@ export function AuthProvider({ children }) {
   }
 
   const signInWithGoogle = async () => {
-    localStorage.removeItem('neura_guest')
+    clearGuest()
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: 'https://neura-ia-v3cc.vercel.app'
+        redirectTo: window.location.origin
       }
     })
     return { data, error }
   }
 
   const signOut = async () => {
-    localStorage.removeItem('neura_guest')
+    clearGuest()
     setIsGuest(false)
     const { error } = await supabase.auth.signOut()
     setUser(null)
